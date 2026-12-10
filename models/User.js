@@ -15,25 +15,7 @@ const User = mongoose.model("User", {
   token: String,
   hash: String,
   salt: String,
-  favorites: [
-    {
-      rawgId: Number,
-      name: String,
-      background_image: String,
-      category: {
-        type: String,
-        enum: ["uncategorized", "playing", "completed", "played", "not_played"], // Uncategorized 🎲, Currently playing 🎮, Completed 🏅, Played 🕸️, Not played 🧘‍♀️
-        default: "uncategorized",
-      },
-    },
-  ],
-  wishlist: [
-    {
-      rawgId: Number,
-      name: String,
-      background_image: String,
-    },
-  ],
+  favorites: [Number],
 });
 
 module.exports = User;

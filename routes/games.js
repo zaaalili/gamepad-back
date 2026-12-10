@@ -6,9 +6,9 @@ const axios = require("axios");
 const Review = require("../models/Review");
 const isAuthenticated = require("../middlewares/isAuthenticated");
 
-// ➡️ Route : /api/games en GET
+// ➡️ Route : /games en GET
 // Liste de tous les jeux vidéos
-router.get("/api/games", async (req, res) => {
+router.get("/games", async (req, res) => {
   try {
     // console.log(req.query)
     const page = req.query.page || 1;
@@ -48,9 +48,9 @@ router.get("/api/games", async (req, res) => {
   }
 });
 
-// ➡️ Route : /api/games/:id en GET
+// ➡️ Route : /games/:id en GET
 // Détails d'un jeu spécifique
-router.get("/api/games/:id", async (req, res) => {
+router.get("/games/:id", async (req, res) => {
   try {
     // console.log(req.params); // { id: '3498' }
     const id = req.params.id;
@@ -63,26 +63,49 @@ router.get("/api/games/:id", async (req, res) => {
   }
 });
 
-// ➡️ Route : /api/games/:id/reviews en POST
+// ➡️ Route : /games/reviews/:id en POST
 // Poster une review sur un jeu spécifique (rating + commentaire liés)
-router.post("/api/games/:id/reviews", isAuthenticated, async (req, res) => {
+// 5 : Exceptional 🎯, 4 : Recommended 👍, 3 : Meh 😐, 1 : Skip ⛔
+router.post("/games/reviews/:id", isAuthenticated, async (req, res) => {
   try {
-    const { rating, comment } = req.body;
+    const gameId = Number(req.params.id);
+    const rating = Number(req.body.rating);
+    const comment = req.body.comment;
 
+    // Vérifier que les informations sont remplis
     if (!rating || !comment) {
       return res
         .status(400)
         .json({ message: "Rating and comment are required" });
     }
 
+    // Vérifier que la note est autorisée
+    const allowedRatings = [1, 3, 4, 5];
+    if (!allowedRatings.includes(rating)) {
+      return res.status(400).json({ message: "Invalid rating" });
+    }
+
+    // Vérifier que l'utilisateur n'a pas déjà posté une review sur ce jeu
+    const existingReview = await Review.findOne({
+      gameId: gameId,
+      owner: req.user._id,
+    });
+    if (existingReview) {
+      return res
+        .status(409)
+        .json({ message: "You already reviewed this game" });
+    }
+
+    // Créer et sauvegarder la review
     const newReview = new Review({
       gameId: Number(req.params.id),
-      rating: Number(rating), // 5 : Exceptional 🎯, 4 : Recommended 👍, 3 : Meh 😐, 1 : Skip ⛔
+      rating: Number(rating),
       comment: comment,
       owner: req.user._id,
     });
-
     await newReview.save();
+
+    // Remplacer l'id de l'auteur par son pseudo et son avatar
     await newReview.populate("owner", "username avatar");
 
     return res.status(201).json(newReview);
@@ -91,9 +114,9 @@ router.post("/api/games/:id/reviews", isAuthenticated, async (req, res) => {
   }
 });
 
-// ➡️ Route : /api/games/:id/reviews en GET
-// Lire les commentaires d'un jeu spécifique
-router.get("/api/games/:id/reviews", async (req, res) => {
+// ➡️ Route : /games/reviews/:id en GET
+// Lire les reviews d'un jeu spécifique
+router.get("/games/reviews/:id", async (req, res) => {
   try {
     const reviews = await Review.find({ gameId: Number(req.params.id) })
       .populate("owner", "username avatar")
@@ -104,5 +127,72 @@ router.get("/api/games/:id/reviews", async (req, res) => {
     return res.status(500).json({ message: error.message });
   }
 });
+
+// ➡️ Route : /games/reviews/:reviewId/vote en POST
+// Voter pour une review (like 👍 / dislike 👎)
+router.post(
+  "/games/reviews/:reviewId/vote",
+  isAuthenticated,
+  async (req, res) => {
+    try {
+      const type = req.body.type;
+      const userId = req.user._id;
+
+      // Vérifier le type de vote
+      if (type !== "like" && type !== "dislike") {
+        return res
+          .status(400)
+          .json({ message: "Type must be 'like' or 'dislike'" });
+      }
+
+      // Trouver la review
+      const review = await Review.findById(req.params.reviewId);
+      if (!review) {
+        return res.status(404).json({ message: "Review not found" });
+      }
+
+      // Vérifier qu'un utilisateur ne vote pas pour sa propre review
+      if (String(review.owner) === String(userId)) {
+        return res
+          .status(403)
+          .json({ message: "You can't vote on your own review" });
+      }
+
+      // Clic sur 👍
+      if (type === "like") {
+        if (review.likes.includes(userId)) {
+          // Déjà like > on annule le like
+          review.likes.pull(userId);
+        } else {
+          // Pas encore like > on ajoute le like et on retire un éventuel dislike
+          review.likes.push(userId);
+          review.dislikes.pull(userId);
+        }
+      }
+
+      // Clic sur 👎
+      if (type === "dislike") {
+        if (review.dislikes.includes(userId)) {
+          // Déjà dislike > on annule le dislike
+          review.dislikes.pull(userId);
+        } else {
+          // Pas encore dislike > on ajoute le dislike et on retire un éventuel like
+          review.dislikes.push(userId);
+          review.likes.pull(userId);
+        }
+      }
+
+      // Sauvegarde
+      await review.save();
+
+      return res.status(200).json({
+        likes: review.likes,
+        dislikes: review.dislikes,
+      });
+    } catch (error) {
+      return res.status(500).json({ message: error.message });
+    }
+  },
+);
 
 module.exports = router;

@@ -23,12 +23,10 @@ const gamesRoutes = require("./routes/games");
 const platformsRoutes = require("./routes/platforms");
 const genresRoutes = require("./routes/genres");
 const userRoutes = require("./routes/user");
-const collectionsRoutes = require("./routes/collections");
 app.use(gamesRoutes);
 app.use(platformsRoutes);
 app.use(genresRoutes);
 app.use(userRoutes);
-app.use(collectionsRoutes);
 
 // ➡️ Route de bienvenue
 app.get("/", (req, res) => {
