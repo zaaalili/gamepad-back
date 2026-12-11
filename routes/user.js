@@ -190,14 +190,13 @@ router.get("/user/favorites", isAuthenticated, async (req, res) => {
   try {
     const games = [];
 
-    // Pour chaque id de jeu, on demande ses infos à RAWG
+    // Pour chaque id de jeu en favoris, on demande ses infos à RAWG
     for (let i = 0; i < req.user.favorites.length; i++) {
       const gameId = req.user.favorites[i];
       const response = await axios.get(
         `https://api.rawg.io/api/games/${gameId}?key=${process.env.RAWG_API_KEY}`,
       );
-
-      // On garde les infos utiles pour l'affichage
+      // On garde les infos utiles
       games.push({
         id: response.data.id,
         name: response.data.name,
