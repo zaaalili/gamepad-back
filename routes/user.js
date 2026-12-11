@@ -125,8 +125,8 @@ router.put("/user/avatar", isAuthenticated, fileUpload(), async (req, res) => {
     const pictureToUpload = convertToBase64(req.files.avatar);
     const result = await cloudinary.uploader.upload(pictureToUpload);
 
-    // Garder l'adresse de l'image dans l'utilisateur et sauvegarder
-    req.user.avatar = result.secure_url;
+    // Garder l'objet renvoyé par Cloudinary dans l'utilisateur et sauvegarder
+    req.user.avatar = result;
     await req.user.save();
 
     return res.status(200).json({ avatar: req.user.avatar });
