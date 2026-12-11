@@ -114,6 +114,38 @@ router.post("/games/reviews/:id", isAuthenticated, async (req, res) => {
   }
 });
 
+// ➡️ Route : /games/:id/similar en GET
+// 5 jeux semblables à un jeu spécifique (même genre principal)
+router.get("/games/:id/similar", async (req, res) => {
+  try {
+    // Récupérer le jeu pour connaître son genre
+    const gameResponse = await axios.get(
+      `https://api.rawg.io/api/games/${req.params.id}?key=${process.env.RAWG_API_KEY}`,
+    );
+    const currentGame = gameResponse.data;
+    const genreId = currentGame.genres[0].id;
+
+    // Récupérer 6 jeux du même genre (pour être sur d'en avoir 5)
+    const similarGamesResponse = await axios.get(
+      `https://api.rawg.io/api/games?key=${process.env.RAWG_API_KEY}&genres=${genreId}&page_size=6`,
+    );
+
+    // Garder 5 jeux maximum, sans le jeu actuel
+    const similar = [];
+    for (let i = 0; i < similarGamesResponse.data.results.length; i++) {
+      const game = similarGamesResponse.data.results[i];
+      // On ajoute le jeu seulement si ce n'est pas le jeu actuel et si on n'en a pas déjà 5
+      if (game.id !== currentGame.id && similar.length < 5) {
+        similar.push(game);
+      }
+    }
+
+    return res.status(200).json(similar);
+  } catch (error) {
+    return res.status(500).json({ message: error.message });
+  }
+});
+
 // ➡️ Route : /games/reviews/:id en GET
 // Lire les reviews d'un jeu spécifique
 router.get("/games/reviews/:id", async (req, res) => {
