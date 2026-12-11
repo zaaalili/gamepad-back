@@ -1,5 +1,4 @@
 const express = require("express");
-// Appel à la fonction Router(), issue du package 'express'
 const router = express.Router();
 const axios = require("axios");
 
@@ -10,7 +9,6 @@ const isAuthenticated = require("../middlewares/isAuthenticated");
 // Liste de tous les jeux vidéos
 router.get("/games", async (req, res) => {
   try {
-    // console.log(req.query)
     const page = req.query.page || 1;
     const page_size = req.query.page_size || 20;
 
@@ -52,12 +50,43 @@ router.get("/games", async (req, res) => {
 // Détails d'un jeu spécifique
 router.get("/games/:id", async (req, res) => {
   try {
-    // console.log(req.params); // { id: '3498' }
     const id = req.params.id;
     const response = await axios.get(
       `https://api.rawg.io/api/games/${id}?key=${process.env.RAWG_API_KEY}`,
     );
     return res.status(200).json(response.data);
+  } catch (error) {
+    return res.status(500).json({ message: error.message });
+  }
+});
+
+// ➡️ Route : /games/:id/similar en GET
+// 5 jeux semblables à un jeu spécifique (même genre principal)
+router.get("/games/:id/similar", async (req, res) => {
+  try {
+    // Récupérer le jeu pour connaître son genre
+    const gameResponse = await axios.get(
+      `https://api.rawg.io/api/games/${req.params.id}?key=${process.env.RAWG_API_KEY}`,
+    );
+    const currentGame = gameResponse.data;
+    const genreId = currentGame.genres[0].id;
+
+    // Récupérer 6 jeux du même genre (pour être sur d'en avoir 5)
+    const similarGamesResponse = await axios.get(
+      `https://api.rawg.io/api/games?key=${process.env.RAWG_API_KEY}&genres=${genreId}&page_size=6`,
+    );
+
+    // Garder 5 jeux maximum, sans le jeu actuel
+    const similar = [];
+    for (let i = 0; i < similarGamesResponse.data.results.length; i++) {
+      const game = similarGamesResponse.data.results[i];
+      // On ajoute le jeu seulement si ce n'est pas le jeu actuel et si on n'en a pas déjà 5
+      if (game.id !== currentGame.id && similar.length < 5) {
+        similar.push(game);
+      }
+    }
+
+    return res.status(200).json(similar);
   } catch (error) {
     return res.status(500).json({ message: error.message });
   }
@@ -114,45 +143,29 @@ router.post("/games/reviews/:id", isAuthenticated, async (req, res) => {
   }
 });
 
-// ➡️ Route : /games/:id/similar en GET
-// 5 jeux semblables à un jeu spécifique (même genre principal)
-router.get("/games/:id/similar", async (req, res) => {
+// ➡️ Route : /games/reviews/:id en GET
+// Lire les reviews d'un jeu spécifique (celle qui a le plus de like en premier, les autres de la plus récente à la plus ancienne)
+router.get("/games/reviews/:id", async (req, res) => {
   try {
-    // Récupérer le jeu pour connaître son genre
-    const gameResponse = await axios.get(
-      `https://api.rawg.io/api/games/${req.params.id}?key=${process.env.RAWG_API_KEY}`,
-    );
-    const currentGame = gameResponse.data;
-    const genreId = currentGame.genres[0].id;
+    // Récupérer les reviews du jeu
+    const reviews = await Review.find({ gameId: Number(req.params.id) })
+      .populate("owner", "username avatar")
+      .sort({ createdAt: -1 }); // du plus récent au plus ancien
 
-    // Récupérer 6 jeux du même genre (pour être sur d'en avoir 5)
-    const similarGamesResponse = await axios.get(
-      `https://api.rawg.io/api/games?key=${process.env.RAWG_API_KEY}&genres=${genreId}&page_size=6`,
-    );
-
-    // Garder 5 jeux maximum, sans le jeu actuel
-    const similar = [];
-    for (let i = 0; i < similarGamesResponse.data.results.length; i++) {
-      const game = similarGamesResponse.data.results[i];
-      // On ajoute le jeu seulement si ce n'est pas le jeu actuel et si on n'en a pas déjà 5
-      if (game.id !== currentGame.id && similar.length < 5) {
-        similar.push(game);
+    // Chercher la position de la review qui a le plus de likes
+    let bestIndex = 0;
+    for (let i = 1; i < reviews.length; i++) {
+      // On la remplace seulement si elle a strictement plus de likes (en cas d'égalité, on garde la plus récente)
+      if (reviews[i].likes.length > reviews[bestIndex].likes.length) {
+        bestIndex = i;
       }
     }
 
-    return res.status(200).json(similar);
-  } catch (error) {
-    return res.status(500).json({ message: error.message });
-  }
-});
-
-// ➡️ Route : /games/reviews/:id en GET
-// Lire les reviews d'un jeu spécifique
-router.get("/games/reviews/:id", async (req, res) => {
-  try {
-    const reviews = await Review.find({ gameId: Number(req.params.id) })
-      .populate("owner", "username avatar")
-      .sort({ createdAt: -1 });
+    // Mettre la review avec le plus de like en première position
+    if (reviews.length > 0) {
+      const bestReview = reviews.splice(bestIndex, 1)[0];
+      reviews.unshift(bestReview);
+    }
 
     return res.status(200).json(reviews);
   } catch (error) {
