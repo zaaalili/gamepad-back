@@ -7,7 +7,7 @@ const axios = require("axios");
 router.get("/genres", async (req, res) => {
   try {
     const response = await axios.get(
-      `https://api.rawg.io/genres?key=${process.env.RAWG_API_KEY}`,
+      `https://api.rawg.io/api/genres?key=${process.env.RAWG_API_KEY}`,
     );
     return res.status(200).json(response.data);
   } catch (error) {
