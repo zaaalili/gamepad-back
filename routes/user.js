@@ -17,7 +17,6 @@ const convertToBase64 = require("../utils/convertToBase64");
 const cloudinary = require("cloudinary").v2;
 
 const User = require("../models/User");
-const Review = require("../models/Review");
 const isAuthenticated = require("../middlewares/isAuthenticated");
 
 // ➡️ Route : /user/signup en POST
