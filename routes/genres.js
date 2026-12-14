@@ -9,6 +9,11 @@ router.get("/genres", async (req, res) => {
     const response = await axios.get(
       `https://api.rawg.io/api/genres?key=${process.env.RAWG_API_KEY}`,
     );
+
+    // On vide next et previous car ces liens RAWG contiennent la clé API
+    response.data.next = null;
+    response.data.previous = null;
+
     return res.status(200).json(response.data);
   } catch (error) {
     return res.status(500).json({ message: error.message });
