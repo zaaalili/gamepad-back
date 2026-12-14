@@ -15,7 +15,7 @@ router.get("/games", async (req, res) => {
     let url = `https://api.rawg.io/api/games?key=${process.env.RAWG_API_KEY}&page=${page}&page_size=${page_size}`;
 
     if (req.query.search) {
-      url = url + `&search=${req.query.search}`;
+      url = url + `&search=${encodeURIComponent(req.query.search)}`;
     }
     if (req.query.ordering) {
       url = url + `&ordering=${req.query.ordering}`;
