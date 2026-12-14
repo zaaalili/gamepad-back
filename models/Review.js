@@ -22,8 +22,8 @@ const Review = mongoose.model("Review", {
     type: Date,
     default: Date.now,
   },
-  likes: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
-  dislikes: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+  likes: { type: Number, default: 0 },
+  dislikes: { type: Number, default: 0 },
 });
 
 module.exports = Review;
