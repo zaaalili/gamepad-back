@@ -68,6 +68,7 @@ router.post("/user/signup", async (req, res) => {
       token: newUser.token,
       avatar: newUser.avatar,
       favorites: newUser.favorites,
+      votedReviews: newUser.votedReviews,
     });
   } catch (error) {
     return res.status(500).json({ message: error.message });
@@ -105,6 +106,7 @@ router.post("/user/login", async (req, res) => {
       token: user.token,
       avatar: user.avatar,
       favorites: user.favorites,
+      votedReviews: user.votedReviews,
     });
   } catch (error) {
     return res.status(500).json({ message: error.message });
