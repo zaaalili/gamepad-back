@@ -7,13 +7,13 @@ const isAuthenticated = async (req, res, next) => {
     });
 
     if (!user) {
-      return res.status(401).json({ error: "Unauthorized" });
+      return res.status(401).json({ message: "Unauthorized" });
     } else {
       req.user = user;
       return next();
     }
   } else {
-    return res.status(401).json({ error: "Unauthorized" });
+    return res.status(401).json({ message: "Unauthorized" });
   }
 };
 
